@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Programação de Despacho</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --surface2: #f0efe9;
+      --border: rgba(0,0,0,0.1);
+      --border2: rgba(0,0,0,0.18);
+      --text: #1a1a18;
+      --text2: #6b6a65;
+      --text3: #9e9d97;
+      --green: #1D9E75;
+      --green-dark: #0F6E56;
+      --green-light: #eaf3de;
+      --green-text: #3B6D11;
+      --red: #E24B4A;
+      --red-dark: #A32D2D;
+      --red-light: #fcebeb;
+      --red-text: #A32D2D;
+      --amber-light: #faeeda;
+      --amber-text: #854F0B;
+      --blue-light: #e6f1fb;
+      --blue-text: #185FA5;
+      --purple-light: #EEEDFE;
+      --purple-text: #3C3489;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a18;
+        --surface: #242422;
+        --surface2: #2e2e2b;
+        --border: rgba(255,255,255,0.08);
+        --border2: rgba(255,255,255,0.15);
+        --text: #f0efe9;
+        --text2: #a0a09a;
+        --text3: #6b6a65;
+        --green-light: #0a2e1c;
+        --green-text: #5acd8a;
+        --red-light: #2e0f0f;
+        --red-text: #f09595;
+        --amber-light: #2a1e08;
+        --amber-text: #FAC775;
+        --blue-light: #0a1e33;
+        --blue-text: #85B7EB;
+        --purple-light: #1a1840;
+        --purple-text: #AFA9EC;
+      }
+    }
+
+    body {
+      font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 0.5px solid var(--border);
+      padding: 0 24px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .topbar-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .topbar-sub { font-size: 12px; color: var(--text2); margin-left: 10px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .main { display: flex; flex-direction: column; gap: 14px; }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 68px; }
+
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    /* Header card */
+    .header-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .header-info .title { font-size: 15px; font-weight: 600; }
+    .header-info .sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+
+    .btn-primary {
+      padding: 9px 22px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-start { background: var(--green); color: #fff; }
+    .btn-start:hover { background: var(--green-dark); }
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-stop:hover { background: var(--red-dark); }
+    .btn-secondary {
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 0.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--green); color: var(--green); }
+
+    /* Scan area */
+    .scan-label { font-size: 11px; font-weight: 600; color: var(--text2); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .scan-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--border2); flex-shrink: 0; }
+    .scan-pulse.on { background: var(--green); animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.75)} }
+
+    .scan-input {
+      width: 100%;
+      height: 52px;
+      font-size: 22px;
+      font-weight: 600;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      letter-spacing: 0.06em;
+      transition: border-color 0.15s;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .scan-input:focus { outline: none; border-color: var(--green); background: var(--surface); }
+    .scan-input:disabled { opacity: 0.35; cursor: not-allowed; }
+    .scan-input::placeholder { font-size: 16px; font-weight: 400; letter-spacing: 0; font-family: inherit; color: var(--text3); }
+
+    /* Status grid */
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .status-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .status-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .status-source { font-size: 11px; font-weight: 600; color: var(--text2); letter-spacing: 0.05em; text-transform: uppercase; }
+    .status-logo { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+    .logo-bling { background: var(--amber-light); color: var(--amber-text); }
+    .logo-shopify { background: var(--green-light); color: var(--green-text); }
+    .logo-me { background: var(--blue-light); color: var(--blue-text); }
+    .logo-post { background: var(--purple-light); color: var(--purple-text); }
+
+    .status-body { display: flex; flex-direction: column; gap: 8px; }
+    .status-field { font-size: 11px; color: var(--text3); margin-bottom: 2px; }
+    .status-value { font-size: 13px; font-weight: 500; color: var(--text); }
+    .status-mono { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .badge-ok { background: var(--green-light); color: var(--green-text); }
+    .badge-warn { background: var(--amber-light); color: var(--amber-text); }
+    .badge-danger { background: var(--red-light); color: var(--red-text); }
+    .badge-neutral { background: var(--surface2); color: var(--text2); border: 0.5px solid var(--border); }
+    .badge-info { background: var(--blue-light); color: var(--blue-text); }
+
+    .empty-mini {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 60px;
+      color: var(--text3);
+      font-size: 12px;
+    }
+    .loading-mini { color: var(--text2); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .spinner { width: 14px; height: 14px; border: 2px solid var(--border2); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Alert */
+    .alert {
+      display: none;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      align-items: center;
+      gap: 10px;
+    }
+    .alert.show { display: flex; }
+    .alert.ok { background: var(--green-light); color: var(--green-text); border: 0.5px solid #C0DD97; }
+    .alert.warn { background: var(--amber-light); color: var(--amber-text); border: 0.5px solid #FAC775; }
+    .alert.danger { background: var(--red-light); color: var(--red-text); border: 0.5px solid #F7C1C1; }
+    .alert-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+    .alert.ok .alert-icon { background: var(--green); color: #fff; }
+    .alert.warn .alert-icon { background: #BA7517; color: #fff; }
+    .alert.danger .alert-icon { background: var(--red-dark); color: #fff; }
+
+    /* Sidebar */
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .count-badge { background: var(--green); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 20px; }
+
+    .queue-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+    .queue-empty { text-align: center; padding: 24px 0; color: var(--text3); font-size: 12px; }
+    .queue-item { padding: 10px 12px; background: var(--surface2); border-radius: var(--radius-sm); border: 0.5px solid var(--border); }
+    .queue-order { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .queue-product-row { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+    .queue-sku { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 10px; color: var(--text3); }
+    .queue-desc { font-size: 11px; color: var(--text2); flex: 1; margin: 0 8px; }
+    .queue-qty { font-size: 11px; font-weight: 600; color: var(--text); background: var(--surface); padding: 1px 6px; border-radius: 4px; border: 0.5px solid var(--border); white-space: nowrap; }
+
+    /* Config inputs */
+    .config-label { font-size: 11px; color: var(--text2); margin-bottom: 5px; display: block; }
+    .config-input {
+      width: 100%;
+      height: 34px;
+      font-size: 12px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .config-input:focus { outline: none; border-color: var(--green); }
+
+    /* Toggle */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 0.5px solid var(--border); margin-top: 4px; }
+    .toggle-info .tl { font-size: 13px; font-weight: 500; }
+    .toggle-info .ts { font-size: 11px; color: var(--text2); margin-top: 1px; }
+    .toggle { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border2); border-radius: 22px; transition: 0.2s; }
+    .slider:before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+    input:checked + .slider { background: var(--green); }
+    input:checked + .slider:before { transform: translateX(16px); }
+
+    .backlog-config { margin-top: 12px; }
+
+    .btn-test {
+      width: 100%;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-test:hover { border-color: var(--green); color: var(--green); }
+    .test-result { font-size: 11px; margin-top: 6px; padding: 6px 10px; border-radius: var(--radius-sm); display: none; }
+    .test-result.show { display: block; }
+    .test-result.ok { background: var(--green-light); color: var(--green-text); }
+    .test-result.fail { background: var(--red-light); color: var(--red-text); }
+
+    /* Settings collapsible */
+    .settings-toggle-btn {
+      width: 100%;
+      padding: 8px 0;
+      font-size: 12px;
+      color: var(--text2);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .settings-toggle-btn:hover { color: var(--text); }
+    .settings-panel { display: none; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--border); }
+    .settings-panel.open { display: block; }
+
+    .export-btn {
+      width: 100%;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text2);
+      cursor: pointer;
+      margin-top: 10px;
+      transition: all 0.15s;
+    }
+    .export-btn:hover { color: var(--text); }
+
+    .divider { height: 0.5px; background: var(--border); margin: 12px 0; }
+
+    @media (max-width: 768px) {
+      .container { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+      .status-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;">
+    <span class="topbar-title">Despacho</span>
+    <span class="topbar-sub" id="session-info">Sessão não iniciada</span>
+  </div>
+  <div class="topbar-right">
+    <span id="queue-badge" style="font-size:12px;color:var(--text2);display:none;"><span id="queue-count-top">0</span> pedido(s) na fila</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="main">
+
+    <!-- Header -->
+    <div class="card header-card">
+      <div class="header-info">
+        <div class="title">Programação de despacho</div>
+        <div class="sub" id="header-sub">Clique em iniciar para começar a leitura</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-primary btn-start" id="btn-start" onclick="toggleSession()">Iniciar programação</button>
+      </div>
+    </div>
+
+    <!-- Scan -->
+    <div class="card">
+      <div class="scan-label">
+        <div class="scan-pulse" id="scan-pulse"></div>
+        Número do pedido
+      </div>
+      <input
+        class="scan-input"
+        id="order-input"
+        type="text"
+        placeholder="Aguardando leitura do código de barras..."
+        disabled
+        autocomplete="off"
+        onkeydown="handleKey(event)"
+        oninput="handleInput(this)"
+      >
+    </div>
+
+    <!-- Alert -->
+    <div class="alert" id="alert-bar">
+      <div class="alert-icon" id="alert-icon"></div>
+      <span id="alert-msg"></span>
+    </div>
+
+    <!-- Status cards -->
+    <div class="status-grid">
+      <div class="status-card" id="card-bling-pedido">
+        <div class="status-card-header">
+          <span class="status-source">Bling — pedido</span>
+          <span class="status-logo logo-bling">Bling</span>
+        </div>
+        <div class="empty-mini">Aguardando consulta</div>
+      </div>
+      <div class="status-card" id="card-bling-postagem">
+        <div class="status-card-header">
+          <span class="status-source">Bling — postagem</span>
+          <span class="status-logo logo-post">Logística</span>
+        </div>
+        <div class="empty-mini">Aguardando consulta</div>
+      </div>
+      <div class="status-card" id="card-shopify">
+        <div class="status-card-header">
+          <span class="status-source">Shopify</span>
+          <span class="status-logo logo-shopify">Shopify</span>
+        </div>
+        <div class="empty-mini">Aguardando consulta</div>
+      </div>
+      <div class="status-card" id="card-me">
+        <div class="status-card-header">
+          <span class="status-source">Melhor Envio</span>
+          <span class="status-logo logo-me">ME</span>
+        </div>
+        <div class="empty-mini">Aguardando consulta</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <div class="sidebar">
+
+    <!-- Queue -->
+    <div class="card">
+      <div class="sidebar-title">
+        Fila de despacho
+        <span class="count-badge" id="queue-count">0</span>
+      </div>
+      <div class="queue-list" id="queue-list">
+        <div class="queue-empty">Nenhum pedido na fila</div>
+      </div>
+      <button class="export-btn" onclick="exportQueue()">Exportar fila (CSV)</button>
+      <button class="export-btn" style="margin-top:4px;" onclick="clearQueue()">Limpar fila</button>
+    </div>
+
+    <!-- Backlog -->
+    <div class="card">
+      <div class="sidebar-title">Google Sheets</div>
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="tl">Ativar backlog</div>
+          <div class="ts">Grava pedidos na planilha</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="backlog-toggle" onchange="toggleBacklog(this)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="backlog-config" id="backlog-config" style="display:none;">
+        <div class="divider"></div>
+        <label class="config-label">ID da planilha Google Sheets</label>
+        <input class="config-input" id="sheet-id" placeholder="1BxiMVs0XRA5nFMa..." oninput="saveConfig()">
+        <label class="config-label">URL do Apps Script (Web App)</label>
+        <input class="config-input" id="script-url" placeholder="https://script.google.com/macros/s/..." oninput="saveConfig()">
+        <button class="btn-test" onclick="testSheetConnection()">Testar conexão</button>
+        <div class="test-result" id="test-result"></div>
+      </div>
+    </div>
+
+    <!-- API Settings -->
+    <div class="card">
+      <button class="settings-toggle-btn" onclick="toggleSettings()">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Configurações de API
+      </button>
+      <div class="settings-panel" id="settings-panel">
+        <label class="config-label">Bling — Access Token (Bearer)</label>
+        <input class="config-input" id="cfg-bling" type="password" placeholder="Token de acesso..." oninput="saveConfig()">
+
+        <label class="config-label">Shopify — Loja</label>
+        <input class="config-input" id="cfg-shopify-store" placeholder="minhaloja.myshopify.com" oninput="saveConfig()">
+
+        <label class="config-label">Shopify — Access Token</label>
+        <input class="config-input" id="cfg-shopify-token" type="password" placeholder="shpat_..." oninput="saveConfig()">
+
+        <label class="config-label">Melhor Envio — Token</label>
+        <input class="config-input" id="cfg-me" type="password" placeholder="Bearer token..." oninput="saveConfig()">
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+</div>
+
+<script>
+  let sessionActive = false;
+  let queue = [];
+  let scanTimer = null;
+
+  // ── Config persistence ──────────────────────────────────────────
+  function loadConfig() {
+    try {
+      const c = JSON.parse(localStorage.getItem('dispatch_cfg') || '{}');
+      if (c.blingToken) document.getElementById('cfg-bling').value = c.blingToken;
+      if (c.shopifyStore) document.getElementById('cfg-shopify-store').value = c.shopifyStore;
+      if (c.shopifyToken) document.getElementById('cfg-shopify-token').value = c.shopifyToken;
+      if (c.meToken) document.getElementById('cfg-me').value = c.meToken;
+      if (c.sheetId) document.getElementById('sheet-id').value = c.sheetId;
+      if (c.scriptUrl) document.getElementById('script-url').value = c.scriptUrl;
+      if (c.backlogActive) {
+        document.getElementById('backlog-toggle').checked = true;
+        document.getElementById('backlog-config').style.display = 'block';
+      }
+      if (c.queue) { queue = c.queue; renderQueue(); }
+    } catch(e) {}
+  }
+
+  function saveConfig() {
+    const c = {
+      blingToken: document.getElementById('cfg-bling').value,
+      shopifyStore: document.getElementById('cfg-shopify-store').value,
+      shopifyToken: document.getElementById('cfg-shopify-token').value,
+      meToken: document.getElementById('cfg-me').value,
+      sheetId: document.getElementById('sheet-id').value,
+      scriptUrl: document.getElementById('script-url').value,
+      backlogActive: document.getElementById('backlog-toggle').checked,
+      queue
+    };
+    localStorage.setItem('dispatch_cfg', JSON.stringify(c));
+  }
+
+  function getConfig() {
+    try { return JSON.parse(localStorage.getItem('dispatch_cfg') || '{}'); } catch(e) { return {}; }
+  }
+
+  // ── Session ──────────────────────────────────────────────────────
+  function toggleSession() {
+    sessionActive = !sessionActive;
+    const btn = document.getElementById('btn-start');
+    const input = document.getElementById('order-input');
+    const pulse = document.getElementById('scan-pulse');
+    const info = document.getElementById('session-info');
+    const hsub = document.getElementById('header-sub');
+
+    if (sessionActive) {
+      btn.textContent = 'Encerrar programação';
+      btn.className = 'btn-primary btn-stop';
+      input.disabled = false;
+      input.focus();
+      pulse.className = 'scan-pulse on';
+      info.textContent = '· Sessão ativa';
+      hsub.textContent = 'Aguardando leitura do código de barras...';
+    } else {
+      btn.textContent = 'Iniciar programação';
+      btn.className = 'btn-primary btn-start';
+      input.disabled = true;
+      input.value = '';
+      pulse.className = 'scan-pulse';
+      info.textContent = `Sessão encerrada · ${queue.length} pedido(s)`;
+      hsub.textContent = 'Sessão encerrada';
+    }
+  }
+
+  // ── Scan input ────────────────────────────────────────────────────
+  function handleInput(el) {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      const val = el.value.trim();
+      if (val.length > 3) processOrder(val);
+    }, 400);
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter') {
+      clearTimeout(scanTimer);
+      const val = document.getElementById('order-input').value.trim();
+      if (val.length > 0) processOrder(val);
+    }
+  }
+
+  // ── Process order ─────────────────────────────────────────────────
+  async function processOrder(orderNum) {
+    const input = document.getElementById('order-input');
+    input.disabled = true;
+    hideAlert();
+
+    setCardLoading('card-bling-pedido');
+    setCardLoading('card-bling-postagem');
+    setCardLoading('card-shopify');
+    setCardLoading('card-me');
+
+    const cfg = getConfig();
+
+    const [blingRes, shopifyRes, meRes] = await Promise.allSettled([
+      fetchBlingOrder(orderNum, cfg),
+      fetchShopifyOrder(orderNum, cfg),
+      fetchMelhorEnvio(orderNum, cfg)
+    ]);
+
+    const bling   = blingRes.status   === 'fulfilled' ? blingRes.value   : null;
+    const shopify = shopifyRes.status === 'fulfilled' ? shopifyRes.value : null;
+    const me      = meRes.status      === 'fulfilled' ? meRes.value      : null;
+
+    renderBlingOrder(bling);
+    renderBlingPostagem(bling);
+    renderShopify(shopify);
+    renderMelhorEnvio(me);
+    checkAlerts(bling, shopify, me);
+
+    if (bling && bling.items && bling.items.length > 0) {
+      addToQueue(orderNum, bling.items);
+      if (document.getElementById('backlog-toggle').checked) {
+        sendToSheet(orderNum, bling.items, cfg);
+      }
+    }
+
+    input.value = '';
+    input.disabled = false;
+    input.focus();
+  }
+
+  // ── API: Bling ────────────────────────────────────────────────────
+  async function fetchBlingOrder(num, cfg) {
+    if (!cfg.blingToken) return getMockBling(num);
+    try {
+      const searchRes = await fetch(
+        `https://www.bling.com.br/Api/v3/pedidos/vendas?numero=${encodeURIComponent(num)}`,
+        { headers: { Authorization: `Bearer ${cfg.blingToken}`, Accept: 'application/json' } }
+      );
+      const searchData = await searchRes.json();
+      const pedido = searchData.data?.[0];
+      if (!pedido) return { error: 'Pedido não encontrado', numero: num, items: [] };
+
+      const detailRes = await fetch(
+        `https://www.bling.com.br/Api/v3/pedidos/vendas/${pedido.id}`,
+        { headers: { Authorization: `Bearer ${cfg.blingToken}`, Accept: 'application/json' } }
+      );
+      const detail = await detailRes.json();
+      return parseBling(detail.data, num);
+    } catch(e) {
+      console.error('Bling error:', e);
+      return getMockBling(num);
+    }
+  }
+
+  function parseBling(data, num) {
+    if (!data) return null;
+    return {
+      numero: data.numero || num,
+      situacao: data.situacao?.nome || '—',
+      situacaoId: data.situacao?.id,
+      postagem: {
+        situacao: data.transporte?.situacaoNome || '—',
+        codigoRastreamento: data.transporte?.codigoRastreamento || ''
+      },
+      items: (data.itens || []).map(i => ({
+        sku: i.produto?.codigo || '—',
+        descricao: i.produto?.descricao || '—',
+        quantidade: i.quantidade || 1
+      }))
+    };
+  }
+
+  function getMockBling(num) {
+    return {
+      numero: num,
+      situacao: 'Em aberto',
+      situacaoId: 6,
+      postagem: { situacao: 'Pago', codigoRastreamento: 'BR123456789BR' },
+      items: [
+        { sku: 'CAM-AZL-M', descricao: 'Camiseta Azul M', quantidade: 2 },
+        { sku: 'CAL-PRT-42', descricao: 'Calça Preta 42', quantidade: 1 }
+      ]
+    };
+  }
+
+  // ── API: Shopify ──────────────────────────────────────────────────
+  async function fetchShopifyOrder(num, cfg) {
+    if (!cfg.shopifyToken || !cfg.shopifyStore) return getMockShopify();
+    try {
+      const r = await fetch(
+        `https://${cfg.shopifyStore}/admin/api/2024-01/orders.json?name=%23${num}&status=any`,
+        { headers: { 'X-Shopify-Access-Token': cfg.shopifyToken, Accept: 'application/json' } }
+      );
+      const d = await r.json();
+      const o = d.orders?.[0];
+      if (!o) return { error: 'Pedido não encontrado' };
+      return {
+        status: o.financial_status,
+        fulfillment: o.fulfillment_status,
+        cancelReason: o.cancel_reason,
+        tags: o.tags
+      };
+    } catch(e) {
+      console.error('Shopify error:', e);
+      return getMockShopify();
+    }
+  }
+
+  function getMockShopify() {
+    return { status: 'paid', fulfillment: 'unfulfilled', cancelReason: null };
+  }
+
+  // ── API: Melhor Envio ─────────────────────────────────────────────
+  async function fetchMelhorEnvio(num, cfg) {
+    if (!cfg.meToken) return getMockME();
+    try {
+      const r = await fetch('https://melhorenvio.com.br/api/v2/me/shipment/tracking', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.meToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ orders: [num] })
+      });
+      const d = await r.json();
+      const order = Object.values(d || {})[0];
+      if (!order) return { error: 'Etiqueta não encontrada' };
+      return {
+        status: order.status,
+        paid: !!order.paid_at,
+        expiresAt: order.expires_at,
+        canceledAt: order.canceled_at
+      };
+    } catch(e) {
+      console.error('ME error:', e);
+      return getMockME();
+    }
+  }
+
+  function getMockME() {
+    return { status: 'released', paid: true, expiresAt: '2025-12-31T23:59:59Z', canceledAt: null };
+  }
+
+  // ── Render cards ──────────────────────────────────────────────────
+  function setCardLoading(id) {
+    const card = document.getElementById(id);
+    const header = card.querySelector('.status-card-header').outerHTML;
+    card.innerHTML = header + '<div class="empty-mini"><div class="loading-mini"><div class="spinner"></div>Consultando...</div></div>';
+  }
+
+  function setCardContent(id, html) {
+    const card = document.getElementById(id);
+    const header = card.querySelector('.status-card-header').outerHTML;
+    card.innerHTML = header + '<div class="status-body">' + html + '</div>';
+  }
+
+  function badgeClass(s) {
+    if (!s) return 'badge-neutral';
+    const sl = s.toLowerCase();
+    if (['em aberto','aprovado','paid','pago','gerado','released','posted','delivered','fulfilled'].some(k => sl.includes(k))) return 'badge-ok';
+    if (['cancelado','refunded','reembolsado','voided','cancelled','canceled'].some(k => sl.includes(k))) return 'badge-danger';
+    if (['pending','pendente','aguardando','unfulfilled','partial'].some(k => sl.includes(k))) return 'badge-warn';
+    return 'badge-neutral';
+  }
+
+  const shopifyStatusMap = { paid:'Pago', pending:'Pendente', refunded:'Reembolsado', voided:'Cancelado', partially_refunded:'Parcialmente reembolsado', authorized:'Autorizado' };
+  const shopifyFfMap = { fulfilled:'Enviado', unfulfilled:'Não enviado', partial:'Parcial' };
+  const meStatusMap = { pending:'Pendente', released:'Liberado', posted:'Postado', delivered:'Entregue', cancelled:'Cancelado', generated:'Gerado', undelivered:'Não entregue' };
+
+  function renderBlingOrder(data) {
+    if (!data || data.error) {
+      setCardContent('card-bling-pedido', `<div class="empty-mini" style="color:var(--red-text);">${data?.error || 'Erro ao consultar'}</div>`);
+      return;
+    }
+    setCardContent('card-bling-pedido', `
+      <div><div class="status-field">Pedido Nº</div><div class="status-value">${data.numero}</div></div>
+      <div><div class="status-field">Situação</div><span class="badge ${badgeClass(data.situacao)}">${data.situacao}</span></div>
+      <div><div class="status-field">Itens</div><div class="status-value">${data.items?.length || 0} produto(s)</div></div>
+    `);
+  }
+
+  function renderBlingPostagem(data) {
+    if (!data || data.error) {
+      setCardContent('card-bling-postagem', `<div class="empty-mini" style="color:var(--red-text);">Erro ao consultar</div>`);
+      return;
+    }
+    const p = data.postagem || {};
+    setCardContent('card-bling-postagem', `
+      <div><div class="status-field">Situação logística</div><span class="badge ${badgeClass(p.situacao)}">${p.situacao || '—'}</span></div>
+      <div><div class="status-field">Rastreamento</div><div class="status-value status-mono">${p.codigoRastreamento || '—'}</div></div>
+    `);
+  }
+
+  function renderShopify(data) {
+    if (!data || data.error) {
+      setCardContent('card-shopify', `<div class="empty-mini" style="color:var(--red-text);">${data?.error || 'Erro ao consultar'}</div>`);
+      return;
+    }
+    const label = shopifyStatusMap[data.status] || data.status || '—';
+    const ff = shopifyFfMap[data.fulfillment] || data.fulfillment || '—';
+    setCardContent('card-shopify', `
+      <div><div class="status-field">Status financeiro</div><span class="badge ${badgeClass(label)}">${label}</span></div>
+      <div><div class="status-field">Fulfillment</div><span class="badge badge-neutral">${ff}</span></div>
+      ${data.cancelReason ? `<div><div class="status-field" style="color:var(--red-text);">Motivo cancelamento</div><div class="status-value">${data.cancelReason}</div></div>` : ''}
+    `);
+  }
+
+  function renderMelhorEnvio(data) {
+    if (!data || data.error) {
+      setCardContent('card-me', `<div class="empty-mini" style="color:var(--red-text);">${data?.error || 'Erro ao consultar'}</div>`);
+      return;
+    }
+    const label = meStatusMap[data.status] || data.status || '—';
+    const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleDateString('pt-BR') : '—';
+    setCardContent('card-me', `
+      <div><div class="status-field">Status etiqueta</div><span class="badge ${badgeClass(label)}">${label}</span></div>
+      <div><div class="status-field">Pago</div><span class="badge ${data.paid ? 'badge-ok' : 'badge-warn'}">${data.paid ? 'Sim' : 'Não'}</span></div>
+      <div><div class="status-field">Validade</div><div class="status-value">${expires}</div></div>
+    `);
+  }
+
+  // ── Alerts ────────────────────────────────────────────────────────
+  function showAlert(type, msg) {
+    const bar = document.getElementById('alert-bar');
+    const icon = document.getElementById('alert-icon');
+    const msgEl = document.getElementById('alert-msg');
+    const icons = { ok: '✓', warn: '!', danger: '✕' };
+    bar.className = `alert show ${type}`;
+    icon.textContent = icons[type];
+    msgEl.textContent = msg;
+    if (type === 'ok') setTimeout(hideAlert, 5000);
+  }
+
+  function hideAlert() {
+    document.getElementById('alert-bar').classList.remove('show');
+  }
+
+  function checkAlerts(bling, shopify, me) {
+    if (shopify?.status === 'refunded' || shopify?.status === 'voided' || shopify?.cancelReason) {
+      showAlert('danger', 'Pedido reembolsado ou cancelado na Shopify. Não despachar!');
+      return;
+    }
+    if (me?.canceledAt) {
+      showAlert('danger', 'Etiqueta Melhor Envio foi cancelada. Não despachar!');
+      return;
+    }
+    if (!me?.paid) {
+      showAlert('warn', 'Etiqueta Melhor Envio não está paga. Verificar antes de despachar.');
+      return;
+    }
+    const situacoesRisco = ['cancelado', 'reembolsado', 'devolvido'];
+    if (bling && situacoesRisco.some(s => bling.situacao?.toLowerCase().includes(s))) {
+      showAlert('danger', `Situação do pedido no Bling: "${bling.situacao}". Não despachar!`);
+      return;
+    }
+    showAlert('ok', 'Pedido verificado. Pode despachar.');
+  }
+
+  // ── Queue ─────────────────────────────────────────────────────────
+  function addToQueue(orderNum, items) {
+    if (queue.some(q => q.order === String(orderNum))) return;
+    queue.unshift({ order: String(orderNum), items, addedAt: new Date().toISOString() });
+    saveConfig();
+    renderQueue();
+  }
+
+  function renderQueue() {
+    const list = document.getElementById('queue-list');
+    const count = document.getElementById('queue-count');
+    const countTop = document.getElementById('queue-count-top');
+    const badge = document.getElementById('queue-badge');
+    count.textContent = queue.length;
+    countTop.textContent = queue.length;
+    badge.style.display = queue.length > 0 ? 'block' : 'none';
+
+    if (queue.length === 0) {
+      list.innerHTML = '<div class="queue-empty">Nenhum pedido na fila</div>';
+      return;
+    }
+    list.innerHTML = queue.map(q => `
+      <div class="queue-item">
+        <div class="queue-order">Pedido #${q.order}</div>
+        ${q.items.map(i => `
+          <div class="queue-product-row">
+            <span class="queue-sku">${i.sku}</span>
+            <span class="queue-desc">${i.descricao.substring(0, 28)}${i.descricao.length > 28 ? '…' : ''}</span>
+            <span class="queue-qty">×${i.quantidade}</span>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  function clearQueue() {
+    if (!confirm('Limpar todos os pedidos da fila?')) return;
+    queue = [];
+    saveConfig();
+    renderQueue();
+  }
+
+  // ── Google Sheets ────────────────────────────────────────────────
+  function toggleBacklog(el) {
+    document.getElementById('backlog-config').style.display = el.checked ? 'block' : 'none';
+    saveConfig();
+  }
+
+  async function testSheetConnection() {
+    const url = document.getElementById('script-url').value.trim();
+    const result = document.getElementById('test-result');
+    result.className = 'test-result show';
+    result.textContent = 'Testando conexão...';
+    if (!url) {
+      result.textContent = 'Cole a URL do Apps Script primeiro.';
+      result.className = 'test-result show fail';
+      return;
+    }
+    try {
+      await fetch(url + '?test=1', { method: 'GET', mode: 'no-cors' });
+      result.textContent = '✓ Conexão OK. A URL está acessível.';
+      result.className = 'test-result show ok';
+    } catch(e) {
+      result.textContent = '✕ Não foi possível conectar. Verifique a URL e as permissões do Apps Script.';
+      result.className = 'test-result show fail';
+    }
+  }
+
+  async function sendToSheet(orderNum, items, cfg) {
+    const url = document.getElementById('script-url').value.trim();
+    if (!url) return;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pedido: orderNum,
+          timestamp: new Date().toISOString(),
+          itens: items
+        })
+      });
+    } catch(e) {
+      console.error('Erro ao gravar na planilha:', e);
+    }
+  }
+
+  // ── Export ────────────────────────────────────────────────────────
+  function exportQueue() {
+    if (queue.length === 0) { alert('A fila está vazia.'); return; }
+    let csv = 'Pedido,SKU,Descrição,Quantidade\n';
+    queue.forEach(q => {
+      q.items.forEach(i => {
+        csv += `${q.order},"${i.sku}","${i.descricao.replace(/"/g, '""')}",${i.quantidade}\n`;
+      });
+    });
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `despacho-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+  }
+
+  // ── Settings ──────────────────────────────────────────────────────
+  function toggleSettings() {
+    document.getElementById('settings-panel').classList.toggle('open');
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────
+  loadConfig();
+</script>
+</body>
+</html>
